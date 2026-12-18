@@ -123,4 +123,14 @@ The reader fetches each sentence from `/api/tts` (already MP3, using your chosen
 
 Changed files: `app.js`, `index.html`, `README.md`.
 
-**v5.2 — Arabic highlight direction.** The word / sentence highlight now follows Arabic (and other right-to-left) text from right to left; before, it was measured from the left edge of each text run. Changed: `app.js`.
+## v6 — automatic sync on every device (no linking)
+**Open the Vercel site on any device and your library is already there.** Every device now uses one shared MongoDB library by default,
+so there is no link / code step any more.
+- Books (cloud shelf), reading position, bookmarks, notes, highlights, the "Continue reading" list **and your look & voice settings** (theme, voice, speed, OCR language …) sync.
+  Your Google API key and access key stay on the device.
+- Changes upload ~3 s after you make them; every open device checks for news every 30 s, when you switch back to the tab, and when it comes back online.
+- **Nothing is lost from v5:** the first time a device opens v6 it moves everything saved under its old random library code into the shared library (`POST /api/sync?action=adopt`, once). Duplicates (same name + size) are merged, newer notes win.
+- **Privacy:** the shared library is open to anyone who knows your site address. Set `ACCESS_KEY` in Vercel → Environment Variables (any password) and each device asks for it once (Settings → Access key). Strongly recommended for a public URL.
+- Advanced: Settings → Library code can still be changed to keep a separate library.
+
+Changed files: `cloud.js`, `sync.js`, `api/sync.js`, `index.html`, `package.json`, `README.md`. No new packages or environment variables.

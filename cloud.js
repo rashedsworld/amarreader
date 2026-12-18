@@ -8,13 +8,24 @@
 
 const CLOUD = { on: false, needKey: false, info: null, files: [] };
 
+/* Every device uses ONE shared library by default, so no linking is needed: open the site anywhere and the same
+   books, reading positions, bookmarks and notes appear. (Protect it with ACCESS_KEY on Vercel if the site is public.) */
+const DEFAULT_LIB = 'amarreader-shared-library';
 function libCode() {
-  let c = store.get('lib', '');
-  if (!/^[\w-]{16,64}$/.test(c)) {
-    c = crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-    store.set('lib', c);
-  }
-  return c;
+  const c = store.get('lib2', '');
+  return /^[\w-]{16,64}$/.test(c) ? c : DEFAULT_LIB;
+}
+const setLibCode = c => { if (c === DEFAULT_LIB) store.del('lib2'); else store.set('lib2', c); };
+/* one-time per device: move whatever an older version saved under this browser's random code into the shared library */
+async function libMigrate() {
+  if (location.protocol === 'file:') return;
+  const old = store.get('lib', '');
+  if (!/^[\w-]{16,64}$/.test(old) || old === libCode() || store.get('libMig:' + old, false)) return;
+  try {
+    const r = await (await cloudApi('sync?action=adopt', { method: 'POST', headers: { 'x-from': old } })).json();
+    store.set('libMig:' + old, true);
+    if (r.files || r.texts || r.sync) toast('Your earlier library was merged into the shared library');
+  } catch (e) { /* offline / not configured: try again next time */ }
 }
 async function cloudApi(path, opts = {}) {
   const headers = Object.assign({ 'x-owner': libCode() }, opts.headers || {});
@@ -144,8 +155,8 @@ $('#setLib').value = libCode();
 $('#setLib').onchange = e => {
   const v = e.target.value.trim();
   if (!/^[\w-]{16,64}$/.test(v)) { toast('A library code is 16–64 letters, digits or dashes'); e.target.value = libCode(); return; }
-  store.set('lib', v); toast('Library code changed'); cloudRefresh();
+  setLibCode(v); toast('Library code changed'); cloudRefresh(); if (typeof syncNow === 'function') syncNow();
 };
 $('#setCloudKey').value = store.get('cloudKey', '');
 $('#setCloudKey').onchange = e => { store.set('cloudKey', e.target.value.trim()); cloudRefresh(); };
-cloudRefresh(true);
+libMigrate().then(() => { cloudRefresh(true); if (typeof syncNow === 'function') syncNow(); });

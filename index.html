@@ -146,7 +146,7 @@
       <div class="recent-head">
         <div><h2>Cloud library</h2><small class="muted" id="shelfInfo"></small></div>
         <div class="shelf-tools">
-          <button class="link-btn sync-btn" id="shelfSync" data-state="off" title="Copy a link that connects another device to this library"><i class="sync-dot"></i><svg class="ic"><use href="#i-sync"/></svg>Link a device</button>
+          <button class="link-btn sync-btn" id="shelfSync" data-state="off" title="Everything is saved to MongoDB and appears on every device automatically. Tap to sync now."><i class="sync-dot"></i><svg class="ic"><use href="#i-sync"/></svg>Sync now</button>
           <button class="link-btn" id="shelfRefresh">Refresh</button>
         </div>
       </div>
@@ -385,14 +385,14 @@
         <h5>Cloud library &amp; device sync (MongoDB)</h5>
         <div class="set-row"><label for="setCloudSave"><b>Save a cloud copy of every file I open</b><small>Kept until you delete it, and available on all your devices</small></label><input type="checkbox" id="setCloudSave"></div>
         <div class="set-col sync-box">
-          <label><b>Connect another device</b> <small>Open this link on your phone / laptop — files, reading position, bookmarks, notes and highlights then stay in sync</small></label>
+          <label><b>Automatic sync</b> <small>Nothing to set up: open amarreader on any device and your books, reading position, bookmarks, notes, highlights and look &amp; voice settings are already there.</small></label>
           <div class="sync-actions">
-            <button class="btn primary sm" id="setSyncCopy" type="button"><svg class="ic"><use href="#i-link"/></svg>Copy sync link</button>
+            <button class="btn primary sm" id="setSyncCopy" type="button"><svg class="ic"><use href="#i-link"/></svg>Copy private link</button>
             <button class="btn ghost sm" id="setSyncNow" type="button"><svg class="ic"><use href="#i-sync"/></svg>Sync now</button>
             <span class="muted" id="syncStatus"></span>
           </div>
-          <small class="muted">Anyone who has this link or code can open your library — share it only with yourself.</small>
-          <label for="setLib"><b>Library code</b> <small>Or paste the same code on another device by hand</small></label>
+          <small class="muted">All devices share one library. Anyone who opens the site can see it unless you set an <b>ACCESS_KEY</b> on Vercel (then enter it once per device below).</small>
+          <label for="setLib"><b>Library code</b> <small>Advanced — same on every device by default; change it only to keep a separate private library</small></label>
           <input id="setLib" class="text-input" type="text" spellcheck="false" autocomplete="off">
           <label for="setCloudKey"><b>Access key</b> <small>(only if the server requires one)</small></label>
           <input id="setCloudKey" class="text-input" type="password" autocomplete="off">

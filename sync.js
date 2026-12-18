@@ -7,7 +7,10 @@
 'use strict';
 
 const SYNC = { on: false, busy: false, pending: new Set(), applying: false, last: 0, err: '' };
-const syncable = k => k === 'recent' || /^(pos|marks|notes|hls):/.test(k);
+/* look & voice preferences travel too; secrets (Google API key, access key) and device-only voices never leave the device */
+const SYNC_SETTINGS = ['theme', 'ttsRate', 'ttsPitch', 'ttsEngine', 'natVoice', 'natVoiceAr', 'ttsLang', 'ttsGender', 'legacyMode', 'ocrLang', 'hlMode', 'hlColor', 'penColor', 'flipMs', 'brightness', 'autoSec', 'cover', 'leather', 'leatherColor', 'tone', 'sound', 'cloudSave', 'ttsAuto', 'autoHide', 'hideSec'];
+const pickSettings = o => { const r = {}; SYNC_SETTINGS.forEach(k => { if (o && k in o) r[k] = o[k]; }); return r; };
+const syncable = k => k === 'recent' || k === 'settings' || /^(pos|marks|notes|hls):/.test(k);
 const tsMap = () => { try { return JSON.parse(localStorage.getItem('bnr:_ts') || '{}') || {}; } catch { return {}; } };
 const tsSave = m => { try { localStorage.setItem('bnr:_ts', JSON.stringify(m)); } catch { } };
 const syncStatus = t => { const e = document.getElementById('syncStatus'); if (e) e.textContent = t; const s = document.getElementById('shelfSync'); if (s) s.dataset.state = SYNC.err ? 'err' : SYNC.on ? 'ok' : 'off'; };
@@ -28,7 +31,11 @@ async function syncPush() {
   SYNC.busy = true;
   try {
     const m = tsMap(), keys = [...SYNC.pending];
-    const items = keys.map(k => { const raw = localStorage.getItem('bnr:' + k); return { k, v: raw, t: m[k] || Date.now() }; });
+    const items = keys.map(k => {
+      let raw = localStorage.getItem('bnr:' + k);
+      if (k === 'settings' && raw) { try { raw = JSON.stringify(pickSettings(JSON.parse(raw))); } catch { raw = null; } }
+      return { k, v: raw, t: m[k] || Date.now() };
+    });
     for (let i = 0; i < items.length;) {                                 // batches that stay well below the 4.5 MB request limit
       let size = 0; const batch = [];
       while (i < items.length && batch.length < 40 && (size + (items[i].v || '').length < 2.5e6 || !batch.length)) { size += (items[i].v || '').length; batch.push(items[i++]); }
@@ -54,7 +61,9 @@ async function syncPull(quiet) {
       remote.forEach((x, k) => {
         if (!syncable(k) || !(x.t > (m[k] || 0))) return;
         if (openKey && k.slice(k.indexOf(':') + 1) === openKey && k !== 'recent') return;   // never swap data under the book that is open now
-        if (x.v === null) localStorage.removeItem('bnr:' + k); else localStorage.setItem('bnr:' + k, x.v);
+        if (k === 'settings') {
+          try { Object.assign(settings, pickSettings(JSON.parse(x.v))); localStorage.setItem('bnr:settings', JSON.stringify(settings)); if (typeof applyTheme === 'function') applyTheme(); if (typeof syncThemeSeg === 'function') syncThemeSeg(); } catch { }
+        } else if (x.v === null) localStorage.removeItem('bnr:' + k); else localStorage.setItem('bnr:' + k, x.v);
         m[k] = x.t; changed = true;
       });
     } finally { SYNC.applying = false; }
@@ -81,8 +90,8 @@ function adoptSyncHash() {
   const m = /^#sync=([\w-]{16,64})$/.exec(location.hash || ''); if (!m) return false;
   setUrl(baseUrl());
   if (m[1] === libCode()) return false;
-  if (!confirm('Link this device to your Bangla Reader library?\n\nYour files, bookmarks and notes from the other device will appear here.')) return false;
-  store.set('lib', m[1]); const li = document.getElementById('setLib'); if (li) li.value = m[1]; toast('Device linked — loading your library'); return true;
+  
+  setLibCode(m[1]); const li = document.getElementById('setLib'); if (li) li.value = m[1]; toast('Device linked — loading your library'); return true;
 }
 
 function syncNow() {
@@ -96,16 +105,18 @@ function syncNow() {
   if (typeof $ === 'function') {
     const lib = $('#setLib'); if (lib) lib.value = libCode();
     const cp = async () => { try { await navigator.clipboard.writeText(syncLink()); toast('Sync link copied — open it on your other device'); } catch { prompt('Copy this link and open it on your other device:', syncLink()); } };
-    ['#setSyncCopy', '#shelfSync'].forEach(s => { const b = $(s); if (b) b.onclick = cp; });
+    const sc = $('#setSyncCopy'); if (sc) sc.onclick = cp;
+    const sh = $('#shelfSync'); if (sh) sh.onclick = () => syncNow().then(() => toast('Synced'));
     const sn = $('#setSyncNow'); if (sn) sn.onclick = () => syncNow().then(() => toast('Synced'));
   }
   if (linked && typeof cloudRefresh === 'function') cloudRefresh(true);
   syncPull(true);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { if (Date.now() - SYNC.last > 15000) { syncPull(true); if (typeof cloudRefresh === 'function') cloudRefresh(true); } }
+    if (document.visibilityState === 'visible') { if (Date.now() - SYNC.last > 5000) { syncPull(true); if (typeof cloudRefresh === 'function') cloudRefresh(true); } }
     else syncPush();
   });
   window.addEventListener('online', () => syncNow());
   window.addEventListener('hashchange', () => { if (adoptSyncHash()) syncNow(); });
-  setInterval(() => { if (document.visibilityState === 'visible' && !SYNC.busy) { syncPull(true); } }, 120000);
+  setInterval(() => { if (document.visibilityState === 'visible' && !SYNC.busy) { syncPull(true); if (typeof cloudRefresh === 'function') cloudRefresh(true); } }, 30000);
+  window.addEventListener('focus', () => { if (Date.now() - SYNC.last > 5000) { syncPull(true); if (typeof cloudRefresh === 'function') cloudRefresh(true); } });
 })();
