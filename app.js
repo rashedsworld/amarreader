@@ -1449,6 +1449,7 @@ function sentenceUnits(page, text) {
 }
 
 /* ---------- drawing the highlight on the page ---------- */
+const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 function rectsFor(p, a, b, face) {
   const t = S.textCache.get(p), pg = S.pgs[p];
   if (!t || !pg) return '';
@@ -1459,8 +1460,10 @@ function rectsFor(p, a, b, face) {
     if (sg.e <= a || sg.s >= b) continue;
     const it = sg.it, n = it.str.length, f = Math.max(a, sg.s) - sg.s, e = Math.min(b, sg.e) - sg.s;
     const tx = pdfjsLib.Util.transform(vp.transform, it.transform), fh = Math.hypot(tx[2], tx[3]), w = it.width * sc;
-    const x = ox + tx[4] + w * f / n, x2 = x + w * (e - f) / n, y = oy + tx[5] - fh, last = out[out.length - 1];
-    if (last && Math.abs(last.y - y) < fh * 0.3 && x <= last.x2 + fh * 0.6) last.x2 = Math.max(last.x2, x2); // join pieces on one line
+    // Arabic / Hebrew text runs right-to-left: character 0 sits at the item's RIGHT edge, so the highlighted part is measured from the right
+    const rtl = RTL_RE.test(it.str), x0 = ox + tx[4], y = oy + tx[5] - fh, last = out[out.length - 1];
+    const x = rtl ? x0 + w * (n - e) / n : x0 + w * f / n, x2 = rtl ? x0 + w * (n - f) / n : x0 + w * e / n;
+    if (last && Math.abs(last.y - y) < fh * 0.3 && x <= last.x2 + fh * 0.6 && x2 >= last.x - fh * 0.6) { last.x = Math.min(last.x, x); last.x2 = Math.max(last.x2, x2); } // join pieces on one line (either direction)
     else out.push({ x, x2, y, h: fh * 1.2 });
   }
   return out.map(r => `<i style="left:${r.x / bw * 100}%;top:${r.y / bh * 100}%;width:${(r.x2 - r.x) / bw * 100}%;height:${r.h / bh * 100}%"></i>`).join('');

@@ -122,3 +122,5 @@ The reader fetches each sentence from `/api/tts` (already MP3, using your chosen
 - Needs the deployed site (not `file://`). No new packages or environment variables.
 
 Changed files: `app.js`, `index.html`, `README.md`.
+
+**v5.2 — Arabic highlight direction.** The word / sentence highlight now follows Arabic (and other right-to-left) text from right to left; before, it was measured from the left edge of each text run. Changed: `app.js`.
